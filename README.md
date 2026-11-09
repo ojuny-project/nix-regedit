@@ -92,3 +92,4 @@ keep `nix build` passing. State which flake layout the change was tested on.
 
 GPL-3.0-or-later. See [LICENSE](LICENSE). The flake metadata states the same
 license.
+
