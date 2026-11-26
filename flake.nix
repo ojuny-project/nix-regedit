@@ -95,7 +95,7 @@
           version = "0.1.0";
           src = lib.cleanSource ./.;
           inherit nativeBuildInputs buildInputs;
-          doCheck = false;
+          doCheck = true;
         };
 
         cargoArtifacts = craneLib.buildDepsOnly commonArgs;
@@ -150,8 +150,24 @@
           }/bin/ci";
         };
 
+        checks.tests = nix-regedit;
+
+        checks.gui = nix-regedit.overrideAttrs (old: {
+          nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.xvfb-run ];
+          preCheck = (old.preCheck or "") + ''
+            export XDG_RUNTIME_DIR="$(mktemp -d)"
+          '';
+          checkPhase = ''
+            runHook preCheck
+            xvfb-run -a cargo test --release --locked -- --include-ignored
+            runHook postCheck
+          '';
+        });
+
         checks.default = pkgs.runCommand "check-default" { } ''
           echo ${self.packages.${system}.default} >/dev/null
+          echo ${self.checks.${system}.tests} >/dev/null
+          echo ${self.checks.${system}.gui} >/dev/null
           touch $out
         '';
 

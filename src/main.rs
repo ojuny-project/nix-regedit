@@ -22,6 +22,7 @@ const T_ICON: u32 = 1;
 const C_NAME: u32 = 0; // contents: name
 const C_TYPE: u32 = 1;
 const C_ICON: u32 = 2;
+const C_TYPE_TOOLTIP: u32 = 3;
 
 enum Msg {
     Scan(Result<(Vec<Record>, Vec<String>), String>),
@@ -180,6 +181,13 @@ fn rebuild(ui: &Rc<Ui>, records: &[Record], targets: &[String]) {
         .set_text(&format!("{keys} configured option(s) from flake files"));
 }
 
+fn type_cell(short_type: &str, origin: Option<&str>) -> String {
+    match origin {
+        Some(origin) if !origin.is_empty() => format!("{short_type} · from {origin}"),
+        _ => short_type.to_string(),
+    }
+}
+
 fn refresh_right(ui: &Rc<Ui>) {
     let _suppress = Suppress::new(&ui.suppress);
     let key = {
@@ -215,18 +223,17 @@ fn refresh_right(ui: &Rc<Ui>) {
             } else {
                 "text-x-generic-symbolic"
             };
-            let ty = match node.records.first() {
-                Some(r) if !r.origin.is_empty() => {
-                    format!("{} · from {}", node.short_type(), r.origin)
-                }
-                _ => node.short_type().to_string(),
-            };
+            let ty = type_cell(
+                node.short_type(),
+                node.records.first().map(|record| record.origin.as_str()),
+            );
             ui.cstore.set(
                 &row,
                 &[
                     (C_NAME, &node.name as &dyn glib::value::ToValue),
                     (C_TYPE, &ty as &dyn glib::value::ToValue),
                     (C_ICON, &icon as &dyn glib::value::ToValue),
+                    (C_TYPE_TOOLTIP, &ty as &dyn glib::value::ToValue),
                 ],
             );
             map.insert(key_from_path(&ui.cstore.path(&row)), node.clone());
@@ -769,10 +776,11 @@ fn build_ui(app: &adw::Application, tx: &Tx) -> Rc<Ui> {
         glib::Type::STRING,
         glib::Type::STRING,
         glib::Type::STRING,
+        glib::Type::STRING,
     ]);
     let view = gtk::TreeView::builder().model(&cstore).headers_visible(true).build();
-    add_column(&view, "Name", C_NAME, C_ICON as i32, true);
-    add_column(&view, "Type", C_TYPE, -1, false);
+    contents_columns(&view);
+    view.set_tooltip_column(C_TYPE_TOOLTIP as i32);
 
     let up_btn = gtk::Button::with_label("Up");
     let crumb = gtk::Label::builder().xalign(0.0).hexpand(true).build();
@@ -885,6 +893,15 @@ fn add_column(tree: &gtk::TreeView, title: &str, text_col: u32, icon_col: i32, e
         col.set_expand(true);
     }
     tree.append_column(&col);
+}
+
+fn contents_columns(view: &gtk::TreeView) {
+    add_column(view, "Name", C_NAME, C_ICON as i32, true);
+    add_column(view, "Type", C_TYPE, -1, false);
+    if let Some(column) = view.column(1) {
+        column.set_resizable(true);
+        column.set_min_width(220);
+    }
 }
 
 fn populate_flakes(ui: &Ui) {
@@ -1091,4 +1108,61 @@ fn main() -> glib::ExitCode {
     });
 
     app.run()
+}
+
+#[cfg(test)]
+mod display_tests {
+    use super::*;
+
+    #[test]
+    fn type_cell_shows_the_import_origin() {
+        assert_eq!(
+            type_cell("boolean", Some("hardware.cpu")),
+            "boolean · from hardware.cpu"
+        );
+    }
+
+    #[test]
+    fn type_cell_omits_a_missing_origin() {
+        assert_eq!(type_cell("boolean", None), "boolean");
+        assert_eq!(type_cell("boolean", Some("")), "boolean");
+    }
+
+    #[test]
+    #[ignore = "needs a display; run with `cargo test -- --ignored`"]
+    fn contents_columns_keep_the_type_column_resizable_at_the_default_width() {
+        if gtk::init().is_err() {
+            eprintln!("skipping column layout check: no display");
+            return;
+        }
+        let store = gtk::TreeStore::new(&[
+            glib::Type::STRING,
+            glib::Type::STRING,
+            glib::Type::STRING,
+            glib::Type::STRING,
+        ]);
+        let view = gtk::TreeView::builder().model(&store).build();
+        contents_columns(&view);
+
+        let name = view.column(0).unwrap();
+        let kind = view.column(1).unwrap();
+        assert!(name.expands(), "the Name column must keep the free space");
+        assert!(!kind.expands(), "the Type column must not expand");
+        assert!(kind.is_resizable());
+        assert!(kind.min_width() >= 220);
+
+        let window = gtk::Window::new();
+        window.set_default_size(1200, 400);
+        window.set_child(Some(&view));
+        window.present();
+        let context = glib::MainContext::default();
+        while context.iteration(false) {}
+
+        assert!(
+            kind.width() >= 220,
+            "the Type column shrank below its minimum: {}",
+            kind.width()
+        );
+        window.close();
+    }
 }
