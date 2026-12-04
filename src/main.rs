@@ -207,8 +207,7 @@ fn refresh_right(ui: &Rc<Ui>) {
         let mut items: Vec<Node> = nodes;
         if !query.is_empty() {
             items.retain(|n| {
-                n.name.to_lowercase().contains(&query)
-                    || n.path.to_lowercase().contains(&query)
+                n.name.to_lowercase().contains(&query) || n.path.to_lowercase().contains(&query)
             });
         }
         items.sort_by(|a, b| {
@@ -251,10 +250,7 @@ fn add_namespaces(ui: &Rc<Ui>, parent: Option<&gtk::TreeIter>, parent_key: &str)
     let Some(nodes) = ui.levels.borrow().get(parent_key).cloned() else {
         return;
     };
-    let mut folders: Vec<Node> = nodes
-        .into_iter()
-        .filter(|n| n.is_folder())
-        .collect();
+    let mut folders: Vec<Node> = nodes.into_iter().filter(|n| n.is_folder()).collect();
     folders.sort_by(|a, b| a.name.cmp(&b.name));
     for node in folders {
         let row = ui.store.append(parent);
@@ -267,9 +263,7 @@ fn add_namespaces(ui: &Rc<Ui>, parent: Option<&gtk::TreeIter>, parent_key: &str)
         );
         let rkey = key_from_path(&ui.store.path(&row));
         ui.tree_map.borrow_mut().insert(rkey.clone(), node.clone());
-        ui.tree_rows
-            .borrow_mut()
-            .insert(node.path.clone(), rkey);
+        ui.tree_rows.borrow_mut().insert(node.path.clone(), rkey);
         add_namespaces(ui, Some(&row), &node.path);
     }
 }
@@ -383,10 +377,9 @@ fn wire_popup_actions(ui: &Rc<Ui>, tx: &Tx, detail: &Detail) {
 fn nixd_args(segments: &[String], targets: &[String]) -> (String, String) {
     let fallback = targets.first().cloned().unwrap_or_default();
     match segments.first().map(String::as_str) {
-        Some("nixosConfigurations") if segments.len() >= 2 => (
-            format!("nixos:{}", segments[1]),
-            segments[2..].join("."),
-        ),
+        Some("nixosConfigurations") if segments.len() >= 2 => {
+            (format!("nixos:{}", segments[1]), segments[2..].join("."))
+        }
         Some("homeConfigurations") if segments.len() >= 2 => {
             (format!("home:{}", segments[1]), segments[2..].join("."))
         }
@@ -657,7 +650,11 @@ fn build_detail() -> Detail {
         .wrap(true)
         .css_classes(["title-3"])
         .build();
-    let path = gtk::Label::builder().xalign(0.0).selectable(true).wrap(true).build();
+    let path = gtk::Label::builder()
+        .xalign(0.0)
+        .selectable(true)
+        .wrap(true)
+        .build();
     let ty = gtk::Label::builder()
         .xalign(0.0)
         .wrap(true)
@@ -768,7 +765,10 @@ fn populate_detail(detail: &Detail, root: &str, node: &Node) {
 fn build_ui(app: &adw::Application, tx: &Tx) -> Rc<Ui> {
     // left tree: folders only
     let store = gtk::TreeStore::new(&[glib::Type::STRING, glib::Type::STRING]);
-    let tree = gtk::TreeView::builder().model(&store).headers_visible(true).build();
+    let tree = gtk::TreeView::builder()
+        .model(&store)
+        .headers_visible(true)
+        .build();
     add_column(&tree, "Registry", T_NAME, T_ICON as i32, true);
 
     // right contents
@@ -778,7 +778,10 @@ fn build_ui(app: &adw::Application, tx: &Tx) -> Rc<Ui> {
         glib::Type::STRING,
         glib::Type::STRING,
     ]);
-    let view = gtk::TreeView::builder().model(&cstore).headers_visible(true).build();
+    let view = gtk::TreeView::builder()
+        .model(&cstore)
+        .headers_visible(true)
+        .build();
     contents_columns(&view);
     view.set_tooltip_column(C_TYPE_TOOLTIP as i32);
 
@@ -790,7 +793,11 @@ fn build_ui(app: &adw::Application, tx: &Tx) -> Rc<Ui> {
     bread.append(&up_btn);
     bread.append(&crumb);
 
-    let view_scroll = gtk::ScrolledWindow::builder().child(&view).hexpand(true).vexpand(true).build();
+    let view_scroll = gtk::ScrolledWindow::builder()
+        .child(&view)
+        .hexpand(true)
+        .vexpand(true)
+        .build();
     let right = gtk::Box::new(gtk::Orientation::Vertical, 0);
     right.append(&bread);
     right.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
@@ -929,7 +936,9 @@ fn populate_flakes(ui: &Ui) {
 }
 
 fn dirs_home() -> PathBuf {
-    std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default()
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .unwrap_or_default()
 }
 
 fn wire(ui: &Rc<Ui>, tx0: &Tx) {
@@ -1111,58 +1120,17 @@ fn main() -> glib::ExitCode {
 }
 
 #[cfg(test)]
-mod display_tests {
-    use super::*;
+#[path = "tests/support.rs"]
+mod test_support;
 
-    #[test]
-    fn type_cell_shows_the_import_origin() {
-        assert_eq!(
-            type_cell("boolean", Some("hardware.cpu")),
-            "boolean · from hardware.cpu"
-        );
-    }
+#[cfg(test)]
+#[path = "tests/main_tests.rs"]
+mod display_tests;
 
-    #[test]
-    fn type_cell_omits_a_missing_origin() {
-        assert_eq!(type_cell("boolean", None), "boolean");
-        assert_eq!(type_cell("boolean", Some("")), "boolean");
-    }
+#[cfg(test)]
+#[path = "tests/flake_tests.rs"]
+mod flake_tests;
 
-    #[test]
-    #[ignore = "needs a display; run with `cargo test -- --ignored`"]
-    fn contents_columns_keep_the_type_column_resizable_at_the_default_width() {
-        if gtk::init().is_err() {
-            eprintln!("skipping column layout check: no display");
-            return;
-        }
-        let store = gtk::TreeStore::new(&[
-            glib::Type::STRING,
-            glib::Type::STRING,
-            glib::Type::STRING,
-            glib::Type::STRING,
-        ]);
-        let view = gtk::TreeView::builder().model(&store).build();
-        contents_columns(&view);
-
-        let name = view.column(0).unwrap();
-        let kind = view.column(1).unwrap();
-        assert!(name.expands(), "the Name column must keep the free space");
-        assert!(!kind.expands(), "the Type column must not expand");
-        assert!(kind.is_resizable());
-        assert!(kind.min_width() >= 220);
-
-        let window = gtk::Window::new();
-        window.set_default_size(1200, 400);
-        window.set_child(Some(&view));
-        window.present();
-        let context = glib::MainContext::default();
-        while context.iteration(false) {}
-
-        assert!(
-            kind.width() >= 220,
-            "the Type column shrank below its minimum: {}",
-            kind.width()
-        );
-        window.close();
-    }
-}
+#[cfg(test)]
+#[path = "tests/trace_markers.rs"]
+mod trace_markers;

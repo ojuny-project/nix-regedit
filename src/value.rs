@@ -33,7 +33,10 @@ impl ValueKind {
     /// Kinds for which a concrete editor exists (everything except the
     /// catch-all).
     pub fn is_concrete(self) -> bool {
-        !matches!(self, ValueKind::Other | ValueKind::Function | ValueKind::Null)
+        !matches!(
+            self,
+            ValueKind::Other | ValueKind::Function | ValueKind::Null
+        )
     }
 }
 
@@ -171,56 +174,5 @@ pub fn extract_type(hover: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn classifies_literals() {
-        assert_eq!(classify("true"), ValueKind::Bool);
-        assert_eq!(classify("false"), ValueKind::Bool);
-        assert_eq!(classify("42"), ValueKind::Int);
-        assert_eq!(classify("-3"), ValueKind::Int);
-        assert_eq!(classify("1.5"), ValueKind::Float);
-        assert_eq!(classify("\"hi\""), ValueKind::String);
-        assert_eq!(classify("[ a b c ]"), ValueKind::List);
-        assert_eq!(classify("{ a = 1; }"), ValueKind::AttrSet);
-        assert_eq!(classify("null"), ValueKind::Null);
-        assert_eq!(classify("{ x, ... }: x"), ValueKind::Function);
-        assert_eq!(classify("with pkgs; [ a ]"), ValueKind::List);
-    }
-
-    #[test]
-    fn list_round_trip() {
-        let items = list_items("[ pkgs.wget \"x\" 1 ]").unwrap();
-        assert_eq!(items, vec!["pkgs.wget", "\"x\"", "1"]);
-        assert_eq!(serialize_list(&items), "[ pkgs.wget \"x\" 1 ]");
-        assert_eq!(serialize_list(&[]), "[]");
-    }
-
-    #[test]
-    fn parses_nixd_type() {
-        assert_eq!(
-            extract_type("### foo\n\n_Type:_\nboolean\n"),
-            Some("boolean".to_string())
-        );
-        assert_eq!(
-            extract_type("**Type:** list of string\n"),
-            Some("list of string".to_string())
-        );
-        assert_eq!(kind_from_type_string("list of string"), ValueKind::List);
-        assert_eq!(kind_from_type_string("boolean"), ValueKind::Bool);
-        assert_eq!(kind_from_type_string("signed integer"), ValueKind::Int);
-    }
-
-    #[test]
-    fn parses_nixd_2x_hover() {
-        let hover = "listOf (list of package)\n\nThe set of packages that appear in /run/current-system/sw.";
-        assert_eq!(
-            extract_type(hover),
-            Some("listOf (list of package)".to_string())
-        );
-        assert_eq!(kind_from_type_string("listOf (list of package)"), ValueKind::List);
-        let string_hover = "strMatching \"^\\$\" (string matching the pattern)\n\nDocs";
-        assert_eq!(kind_from_type_string(&extract_type(string_hover).unwrap()), ValueKind::String);
-    }
-}
+#[path = "tests/value_tests.rs"]
+mod tests;

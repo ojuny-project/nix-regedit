@@ -38,7 +38,8 @@ pub fn scan_repo(root: &str) -> Result<(Vec<Record>, Vec<String>), String> {
 }
 
 fn collect_nix_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
-    let entries = std::fs::read_dir(dir).map_err(|e| format!("cannot read {}: {e}", dir.display()))?;
+    let entries =
+        std::fs::read_dir(dir).map_err(|e| format!("cannot read {}: {e}", dir.display()))?;
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy().into_owned();
@@ -459,128 +460,5 @@ fn line_col(text: &str, offset: usize) -> (u32, u32) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn scan_wrapped_module() {
-        let text = r#"{ self, inputs, ... }: {
-  flake.modules.nixos.audio = { config, pkgs, ... }: {
-    services.pipewire = {
-      enable = true;
-      alsa.enable = true;
-    };
-    environment.systemPackages = with pkgs; [ pipewire ];
-  };
-}"#;
-        let mut out = Vec::new();
-        let mut edges = Vec::new();
-        let mut targets = Vec::new();
-        scan_file(Path::new("test.nix"), text, &mut out, &mut edges, &mut targets);
-        assert_eq!(out.len(), 3);
-        assert_eq!(
-            out.iter().map(|r| r.segments.join(".")).collect::<Vec<_>>(),
-            vec![
-                "modules.nixos.audio.services.pipewire.enable",
-                "modules.nixos.audio.services.pipewire.alsa.enable",
-                "modules.nixos.audio.environment.systemPackages"
-            ]
-        );
-        assert_eq!(out[0].value, "true");
-        assert_eq!(out[2].value, "[ pipewire ]");
-    }
-
-    #[test]
-    fn resolves_host_imports() {
-        let text = r#"{ self, ... }: {
-  flake.nixosConfigurations.host = lib.nixosSystem {
-    modules = [ self.modules.nixos.base ];
-  };
-  flake.modules.nixos.base = { ... }: {
-    imports = [ self.modules.nixos.extra ];
-    services.base.enable = true;
-  };
-  flake.modules.nixos.extra = { ... }: {
-    services.extra.enable = true;
-  };
-}"#;
-        let mut raw = Vec::new();
-        let mut edges = Vec::new();
-        let mut targets = Vec::new();
-        scan_file(Path::new("test.nix"), text, &mut raw, &mut edges, &mut targets);
-        assert_eq!(targets, vec!["nixos:host".to_string()]);
-        let out = resolve(raw, edges);
-        let merged: Vec<(String, String)> = out
-            .iter()
-            .filter(|r| !r.origin.is_empty())
-            .map(|r| (r.segments.join("."), r.origin.clone()))
-            .collect();
-        assert!(merged.contains(&(
-            "nixosConfigurations.host.services.base.enable".to_string(),
-            "modules.nixos.base".to_string()
-        )));
-        assert!(merged.contains(&(
-            "nixosConfigurations.host.services.extra.enable".to_string(),
-            "modules.nixos.extra".to_string()
-        )));
-        assert!(merged.contains(&(
-            "modules.nixos.base.services.extra.enable".to_string(),
-            "modules.nixos.extra".to_string()
-        )));
-    }
-
-    #[test]
-    fn resolves_with_scoped_imports() {
-        let text = r#"{ self, ... }: {
-  flake.nixosConfigurations.host = lib.nixosSystem {
-    modules = [ self.modules.nixos.base ];
-  };
-  flake.modules.nixos.base = { ... }: {
-    imports = with self.modules.nixos; [ common extra ];
-    services.base.enable = true;
-  };
-  flake.modules.nixos.common = { ... }: {
-    environment.systemPackages = [ pkgs.wget ];
-  };
-  flake.modules.nixos.extra = { ... }: {
-    services.extra.enable = true;
-  };
-}"#;
-        let mut raw = Vec::new();
-        let mut edges = Vec::new();
-        let mut targets = Vec::new();
-        scan_file(Path::new("test.nix"), text, &mut raw, &mut edges, &mut targets);
-        let out = resolve(raw, edges);
-        let merged: Vec<(String, String)> = out
-            .iter()
-            .filter(|r| !r.origin.is_empty())
-            .map(|r| (r.segments.join("."), r.origin.clone()))
-            .collect();
-        assert!(merged.contains(&(
-            "nixosConfigurations.host.environment.systemPackages".to_string(),
-            "modules.nixos.common".to_string()
-        )));
-        assert!(merged.contains(&(
-            "nixosConfigurations.host.services.extra.enable".to_string(),
-            "modules.nixos.extra".to_string()
-        )));
-    }
-
-    #[test]
-    fn records_value_refs() {
-        let text = r#"{ self, ... }: {
-  flake.modules.nixos.zen = { pkgs, ... }: {
-    environment.systemPackages = [ self.packages.${pkgs.system}.zen-browser ];
-  };
-}"#;
-        let mut out = Vec::new();
-        let mut edges = Vec::new();
-        let mut targets = Vec::new();
-        scan_file(Path::new("test.nix"), text, &mut out, &mut edges, &mut targets);
-        assert_eq!(out.len(), 1);
-        assert_eq!(
-            out[0].refs,
-            vec!["self.packages.${pkgs.system}.zen-browser".to_string()]
-        );
-    }
-}
+#[path = "tests/extract_tests.rs"]
+mod tests;

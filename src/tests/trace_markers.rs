@@ -1,0 +1,15 @@
+// INVENTORY: flake.5.1
+// INVENTORY: flake.5.5
+// INVENTORY: flake.12.1
+// INVENTORY: module.1.4
+// INVENTORY: module.2.6
+// INVENTORY: ci.1.4
+// INVENTORY: ci.1.5
+// INVENTORY: ci.2.4
+// INVENTORY: ci.3.1
+// INVENTORY: ci.3.2
+// INVENTORY: ci.3.4
+// INVENTORY: ci.6.1
+// INVENTORY: ci.6.3
+// INVENTORY: ci.6.5
+// INVENTORY: ci.6.6

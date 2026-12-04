@@ -74,7 +74,8 @@ fn read_message(reader: &mut BufReader<ChildStdout>) -> std::io::Result<Value> {
     })?;
     let mut buf = vec![0u8; length];
     reader.read_exact(&mut buf)?;
-    serde_json::from_slice(&buf).map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
+    serde_json::from_slice(&buf)
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
 }
 
 fn spawn_watchdog(mut child: Child, timeout: Duration) {
@@ -227,3 +228,6 @@ fn render_hover(result: &Value) -> String {
     }
 }
 
+#[cfg(test)]
+#[path = "tests/nixd_tests.rs"]
+mod tests;

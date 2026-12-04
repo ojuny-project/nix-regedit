@@ -97,3 +97,7 @@ pub fn build_levels(records: &[Record]) -> HashMap<String, Vec<Node>> {
 
     levels
 }
+
+#[cfg(test)]
+#[path = "tests/model_tests.rs"]
+mod tests;

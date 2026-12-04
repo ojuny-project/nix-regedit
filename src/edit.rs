@@ -9,7 +9,9 @@ pub fn set_values_in_file(file: &str, edits: &[(usize, usize, String)]) -> Resul
     ordered.sort_by(|a, b| b.0.cmp(&a.0));
     for (byte_start, byte_end, value) in ordered {
         if byte_start > byte_end || *byte_end > text.len() {
-            return Err(format!("span {byte_start}..{byte_end} out of range for {file}"));
+            return Err(format!(
+                "span {byte_start}..{byte_end} out of range for {file}"
+            ));
         }
         text.replace_range(*byte_start..*byte_end, value);
     }
@@ -46,3 +48,7 @@ fn write_atomic(file: &str, contents: &str) -> Result<(), String> {
 pub fn editable(file: &str, root: &str) -> bool {
     !file.starts_with("/nix/store") && Path::new(file).starts_with(root)
 }
+
+#[cfg(test)]
+#[path = "tests/edit_tests.rs"]
+mod tests;

@@ -150,26 +150,45 @@
           }/bin/ci";
         };
 
-        checks.tests = nix-regedit;
+        checks =
+          import ./tests/light-nix.nix {
+            inherit
+              self
+              pkgs
+              lib
+              system
+              ;
+          }
+          // import ./tests/heavy-nix.nix { inherit self pkgs; }
+          // {
+            tests = nix-regedit;
 
-        checks.gui = nix-regedit.overrideAttrs (old: {
-          nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.xvfb-run ];
-          preCheck = (old.preCheck or "") + ''
-            export XDG_RUNTIME_DIR="$(mktemp -d)"
-          '';
-          checkPhase = ''
-            runHook preCheck
-            xvfb-run -a cargo test --release --locked -- --include-ignored
-            runHook postCheck
-          '';
-        });
+            gui = nix-regedit.overrideAttrs (old: {
+              nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.xvfb-run ];
+              preCheck = (old.preCheck or "") + ''
+                export XDG_RUNTIME_DIR="$(mktemp -d)"
+              '';
+              checkPhase = ''
+                runHook preCheck
+                xvfb-run -a cargo test --release --locked -- --include-ignored
+                runHook postCheck
+              '';
+            });
 
-        checks.default = pkgs.runCommand "check-default" { } ''
-          echo ${self.packages.${system}.default} >/dev/null
-          echo ${self.checks.${system}.tests} >/dev/null
-          echo ${self.checks.${system}.gui} >/dev/null
-          touch $out
-        '';
+            default = pkgs.runCommand "check-default" { } ''
+              echo ${self.packages.${system}.default} >/dev/null
+              echo ${self.checks.${system}.tests} >/dev/null
+              echo ${self.checks.${system}.gui} >/dev/null
+              touch $out
+            '';
+
+            hydra-jobs =
+              assert builtins.attrNames self.hydraJobs == [ "x86_64-linux" ];
+              assert self.hydraJobs.x86_64-linux ? full;
+              pkgs.runCommand "check-hydra-jobs" { } ''
+                touch $out
+              '';
+          };
 
         devShells.default = pkgs.mkShell {
           nativeBuildInputs =
@@ -197,7 +216,12 @@
       }
     )
     // {
-      hydraJobs = self.checks;
+      hydraJobs = {
+        x86_64-linux = {
+          full = self.packages.x86_64-linux.default;
+          checks = self.checks.x86_64-linux;
+        };
+      };
       lib.mkBinary = mkBinary;
       nixosModules.default = import ./modules/nixos.nix self;
       nixosModules.nix-regedit = import ./modules/nixos.nix self;
