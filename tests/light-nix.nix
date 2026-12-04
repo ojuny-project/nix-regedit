@@ -426,7 +426,11 @@ in
         "full"
       ]
     && attrNames self.hydraJobs.x86_64-linux.checks == attrNames self.checks.x86_64-linux
-    && self.hydraJobs.x86_64-linux.full.drvPath == self.packages.x86_64-linux.default.drvPath
+    && self.hydraJobs.x86_64-linux ? full
+    && lib.isDerivation self.hydraJobs.x86_64-linux.full
+    && lib.any (
+      package: package.drvPath == self.packages.x86_64-linux.default.drvPath
+    ) self.hydraJobs.x86_64-linux.full.paths
   );
 
   # INVENTORY: flake.5.4
