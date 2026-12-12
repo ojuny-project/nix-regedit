@@ -50,6 +50,19 @@ fn write_message(stdin: &mut ChildStdin, value: &Value) -> std::io::Result<()> {
     stdin.flush()
 }
 
+/// Report a write that lost the process the same way as a read that hits EOF:
+/// nixd exiting before it reads a request and nixd closing stdout are the same
+/// failure from the caller's point of view.
+fn write_message_or_closed(stdin: &mut ChildStdin, value: &Value) -> Result<(), String> {
+    write_message(stdin, value).map_err(|error| {
+        if error.kind() == std::io::ErrorKind::BrokenPipe {
+            "nixd closed the connection".to_string()
+        } else {
+            error.to_string()
+        }
+    })
+}
+
 fn read_message(reader: &mut BufReader<ChildStdout>) -> std::io::Result<Value> {
     let mut length: Option<usize> = None;
     loop {
@@ -101,7 +114,7 @@ fn handshake(
             "initializationOptions": Value::Null,
         }
     });
-    write_message(stdin, &init).map_err(|e| e.to_string())?;
+    write_message_or_closed(stdin, &init)?;
 
     loop {
         let msg = read_message(reader).map_err(|e| e.to_string())?;
@@ -121,14 +134,14 @@ fn handshake(
                     Value::Null
                 };
                 let reply = json!({"jsonrpc": "2.0", "id": id, "result": result});
-                write_message(stdin, &reply).map_err(|e| e.to_string())?;
+                write_message_or_closed(stdin, &reply)?;
             }
             continue;
         }
 
         if id.and_then(|v| v.as_i64()) == Some(1) {
             let done = json!({"jsonrpc": "2.0", "method": "initialized", "params": {}});
-            write_message(stdin, &done).map_err(|e| e.to_string())?;
+            write_message_or_closed(stdin, &done)?;
             return Ok(());
         }
     }
@@ -170,7 +183,7 @@ pub fn query_hover(flake_path: &str, target: &str, option_path: &str) -> Result<
         "method": "textDocument/didOpen",
         "params": { "textDocument": { "uri": uri, "languageId": "nix", "version": 1, "text": text } }
     });
-    write_message(&mut stdin, &did_open).map_err(|e| e.to_string())?;
+    write_message_or_closed(&mut stdin, &did_open)?;
 
     let hover = json!({
         "jsonrpc": "2.0",
@@ -181,7 +194,7 @@ pub fn query_hover(flake_path: &str, target: &str, option_path: &str) -> Result<
             "position": { "line": 1, "character": leaf_column }
         }
     });
-    write_message(&mut stdin, &hover).map_err(|e| e.to_string())?;
+    write_message_or_closed(&mut stdin, &hover)?;
 
     let result = loop {
         let msg = read_message(&mut reader).map_err(|e| e.to_string())?;
