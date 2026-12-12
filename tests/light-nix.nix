@@ -417,22 +417,6 @@ in
     && self.checks.${system}.default.name == "check-default"
   );
 
-  # INVENTORY: flake.5.3
-  inventory-flake-5-3 = mkCheck "flake.5.3" (
-    attrNames self.hydraJobs == [ "x86_64-linux" ]
-    &&
-      attrNames self.hydraJobs.x86_64-linux == [
-        "checks"
-        "full"
-      ]
-    && attrNames self.hydraJobs.x86_64-linux.checks == attrNames self.checks.x86_64-linux
-    && self.hydraJobs.x86_64-linux ? full
-    && lib.isDerivation self.hydraJobs.x86_64-linux.full
-    && lib.any (
-      package: package.drvPath == self.packages.x86_64-linux.default.drvPath
-    ) self.hydraJobs.x86_64-linux.full.paths
-  );
-
   # INVENTORY: flake.5.4
   inventory-flake-5-4 = mkCheck "flake.5.4" (
     self.checks.x86_64-linux.default.drvPath != "" && self.checks.aarch64-linux.default.drvPath != ""
@@ -567,9 +551,7 @@ in
   );
 
   # INVENTORY: flake.8.8
-  inventory-flake-8-8 = mkCheck "flake.8.8" (
-    attrNames self.lib == [ "mkBinary" ] && self.hydraJobs.x86_64-linux ? checks
-  );
+  inventory-flake-8-8 = mkCheck "flake.8.8" (attrNames self.lib == [ "mkBinary" ]);
 
   # INVENTORY: flake.8.9
   inventory-flake-8-9 = mkCheck "flake.8.9" (
