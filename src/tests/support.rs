@@ -6,9 +6,17 @@ use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 static ENV_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+static PATH_LOCK: OnceLock<Mutex<()>> = OnceLock::new();
 
 pub fn env_lock() -> MutexGuard<'static, ()> {
     ENV_LOCK
+        .get_or_init(|| Mutex::new(()))
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn path_lock() -> MutexGuard<'static, ()> {
+    PATH_LOCK
         .get_or_init(|| Mutex::new(()))
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
@@ -62,10 +70,12 @@ impl Drop for TempDir {
 
 pub struct PathGuard {
     original: Option<OsString>,
+    _lock: MutexGuard<'static, ()>,
 }
 
 impl PathGuard {
     pub fn prepend(dir: &Path) -> Self {
+        let lock = path_lock();
         let original = std::env::var_os("PATH");
         let mut value = OsString::from(dir.as_os_str());
         if let Some(old) = &original {
@@ -73,13 +83,20 @@ impl PathGuard {
             value.push(old);
         }
         std::env::set_var("PATH", value);
-        Self { original }
+        Self {
+            original,
+            _lock: lock,
+        }
     }
 
     pub fn only(dir: &Path) -> Self {
+        let lock = path_lock();
         let original = std::env::var_os("PATH");
         std::env::set_var("PATH", dir.as_os_str());
-        Self { original }
+        Self {
+            original,
+            _lock: lock,
+        }
     }
 }
 

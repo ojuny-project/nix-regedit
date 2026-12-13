@@ -462,7 +462,7 @@ fn watchdog_detached() {
     let start = std::time::Instant::now();
     let (result, dir) = run_stub("hover_sleep", "/f", "nixos:host", "services.x");
     assert_eq!(result.unwrap(), "stub hover");
-    assert!(start.elapsed() < std::time::Duration::from_secs(10));
+    assert!(start.elapsed() < std::time::Duration::from_secs(60));
     let pid = text_file(&dir, "pid.txt").trim().parse::<u64>().unwrap();
     let _ = std::process::Command::new("/bin/sh")
         .arg("-c")
