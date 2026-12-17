@@ -30,7 +30,11 @@ printf '%s' "$$" > "$capture/pid.txt"
 
 case "$scenario" in
   close) exit 0 ;;
-  no_length) echo 'Content-Type: application/json'; echo; exit 0 ;;
+  no_length)
+    read_msg >/dev/null
+    printf 'Content-Type: application/json\r\n\r\n'
+    exit 0
+    ;;
   log_stdin)
     IFS= read -r header
     printf '%s\r\n\r\n' "$header" > "$capture/stdin.bin"
