@@ -1,4 +1,5 @@
 use std::io::{BufRead, BufReader, Read, Write};
+use std::os::unix::process::CommandExt;
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::time::Duration;
 
@@ -156,12 +157,20 @@ pub fn query_hover(flake_path: &str, target: &str, option_path: &str) -> Result<
         "options": { "main": { "expr": expr } },
     });
 
-    let mut child = Command::new("nixd")
+    let mut command = Command::new("nixd");
+    command
         .arg("--config")
         .arg(config.to_string())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(Stdio::null());
+    // QEMU user-mode cannot propagate exec failures through glibc posix_spawn.
+    // A no-op pre_exec hook forces the fork/exec path so a missing nixd returns
+    // the spawn error instead of an immediate closed connection.
+    unsafe {
+        command.pre_exec(|| Ok(()));
+    }
+    let mut child = command
         .spawn()
         .map_err(|e| format!("failed to start nixd: {e}"))?;
 
